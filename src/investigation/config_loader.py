@@ -119,6 +119,22 @@ def load_config(overrides: list[str] | None = None) -> InvestigationConfig:
 
     _check_unknown_keys(plain)  # type: ignore[arg-type]
     cfg = _dict_to_config(plain)  # type: ignore[arg-type]
+    override_keys = {
+        override.lstrip("+~").split("=", 1)[0].strip()
+        for override in overrides
+    }
+    if (
+        cfg.agent.name != "claude"
+        and cfg.agent.model == "claude-opus-5-5"
+        and "agent.model" not in override_keys
+    ):
+        cfg.agent.model = None
+    if (
+        (cfg.agent.name == "gemini" or "gemini" in cfg.agent.pool)
+        and cfg.agent.reasoning_effort == "high"
+        and "agent.reasoning_effort" not in override_keys
+    ):
+        cfg.agent.reasoning_effort = None
     cfg.hydra_overrides = list(overrides)
     cfg.hydra_config = (
         {str(k): v for k, v in hydra_cfg.items()} if isinstance(hydra_cfg, dict) else {}

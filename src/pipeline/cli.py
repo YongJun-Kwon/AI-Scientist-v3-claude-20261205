@@ -2247,7 +2247,27 @@ def load_pipeline_config(overrides: list[str] | None = None) -> PipelineConfig:
     sections = {spec.name: getattr(schema, spec.name) for spec in dataclasses.fields(PipelineConfig)}
     for name, phase_cls in PHASE_CLASSES.items():
         sections[name] = phase_cls(flatten_mapping(sections[name]))
-    return PipelineConfig(**sections)
+    cfg = PipelineConfig(**sections)
+    default_agent = PipelineConfig().agent
+    override_keys = {
+        override.lstrip("+~").split("=", 1)[0].strip()
+        for override in (overrides or [])
+    }
+    if (
+        cfg.agent.name != default_agent.name
+        and default_agent.model is not None
+        and cfg.agent.model == default_agent.model
+        and "agent.model" not in override_keys
+    ):
+        cfg.agent.model = None
+    if (
+        cfg.agent.name == "gemini"
+        and default_agent.reasoning_effort is not None
+        and cfg.agent.reasoning_effort == default_agent.reasoning_effort
+        and "agent.reasoning_effort" not in override_keys
+    ):
+        cfg.agent.reasoning_effort = None
+    return cfg
 
 
 def config_error_message(exc: BaseException) -> str:

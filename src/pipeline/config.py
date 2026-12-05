@@ -108,7 +108,7 @@ class PipelineAgentConfig:
 
     name: str = field(default="claude", metadata={"help": f"Agent harness: {VALID_AGENTS}"})
     model: Optional[str] = field(
-        default=None,
+        default="claude-opus-5-5",
         metadata={"help": "Model name; null uses the harness's selected/configured default"},
     )
     profile: Optional[str] = field(
@@ -116,7 +116,7 @@ class PipelineAgentConfig:
         metadata={"help": "Optional Codex CLI profile"},
     )
     reasoning_effort: Optional[str] = field(
-        default=None,
+        default="high",
         metadata={"help": "Optional effort: low|medium|high|xhigh (not Gemini)"},
     )
 

@@ -3,6 +3,8 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "backoff>=2.2,<3",
+#   "google-auth>=2,<3",
+#   "requests>=2,<3",
 #   "numpy>=2,<3",
 #   "openai>=2,<3",
 #   "pymupdf>=1.26,<2",
@@ -36,7 +38,7 @@ from pypdf import PdfReader
 with contextlib.redirect_stdout(io.StringIO()):
     import pymupdf4llm
 
-MODEL = "gpt-5.6-terra"
+MODEL = "gpt-6.2-astra"
 REVIEWER_COUNT = 5
 REVIEW_ATTEMPTS = 2
 MAX_COMPLETION_TOKENS = 16384
@@ -332,6 +334,8 @@ def _record_review_cost(
     response: object | None,
     *,
     stage: str,
+    model: str = MODEL,
+    source: str = "openai",
     failed: bool = False,
 ) -> None:
     try:
@@ -340,7 +344,7 @@ def _record_review_cost(
             sys.path.insert(0, repo_root)
         from src.investigation.ai_review_cost import record_review_api_cost
 
-        record_review_api_cost(response, stage=stage, model=MODEL, failed=failed)
+        record_review_api_cost(response, stage=stage, model=model, source=source, failed=failed)
     except Exception as exc:
         print(f"[cost] warning: accounting unavailable ({type(exc).__name__})", file=sys.stderr)
 
@@ -358,22 +362,23 @@ def _get_response(
     cost_stage: str = "review",
     seed: int = 0,
 ) -> str:
+    active_model = getattr(client, "_aireview_model", MODEL)
+    active_source = getattr(client, "_aireview_source", "openai")
     try:
         response = client.chat.completions.create(
-            model=MODEL,
+            model=active_model,
             messages=[
                 {"role": "system", "content": system_message},
                 {"role": "user", "content": prompt},
             ],
             temperature=1,
-            n=1,
             seed=seed,
             max_completion_tokens=MAX_COMPLETION_TOKENS,
         )
     except Exception:
-        _record_review_cost(None, stage=cost_stage, failed=True)
+        _record_review_cost(None, stage=cost_stage, model=active_model, source=active_source, failed=True)
         raise
-    _record_review_cost(response, stage=cost_stage)
+    _record_review_cost(response, stage=cost_stage, model=active_model, source=active_source)
     content = response.choices[0].message.content
     if not isinstance(content, str) or not content.strip():
         raise InvalidReviewOutputError("OpenAI returned an empty response")
@@ -503,16 +508,230 @@ def load_paper(pdf_path: str | Path) -> str:
     raise ValueError(f"could not extract at least {MIN_PAPER_CHARS} characters from the PDF")
 
 
+class _VertexAnthropicClient:
+    """Minimal chat.completions adapter calling Anthropic Claude on Vertex AI via ADC."""
+
+    def __init__(self, *, project: str, location: str, model: str) -> None:
+        self._project = project
+        self._location = location
+        self._model = model
+        self._aireview_model = model
+        self._aireview_source = "vertex-anthropic"
+        self.chat = self
+        self.completions = self
+
+    def create(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, str]],
+        temperature: float = 1.0,
+        n: int = 1,
+        seed: int = 0,
+        max_completion_tokens: int = MAX_COMPLETION_TOKENS,
+    ) -> Any:
+        import urllib.error
+        import urllib.request
+        from types import SimpleNamespace
+        import google.auth
+        import google.auth.transport.requests
+
+        del model, n, seed
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        creds.refresh(google.auth.transport.requests.Request())
+
+        system_parts = [m["content"] for m in messages if m.get("role") == "system"]
+        user_messages = [
+            {"role": m["role"], "content": m["content"]}
+            for m in messages
+            if m.get("role") != "system"
+        ]
+        payload: dict[str, Any] = {
+            "anthropic_version": "vertex-2023-10-16",
+            "max_tokens": min(max_completion_tokens, 8192),
+            "temperature": temperature,
+            "messages": user_messages,
+        }
+        if system_parts:
+            payload["system"] = "\n\n".join(system_parts)
+
+        host = (
+            "aiplatform.googleapis.com"
+            if self._location == "global"
+            else f"{self._location}-aiplatform.googleapis.com"
+        )
+        url = (
+            f"https://{host}/v1/projects/{self._project}/locations/{self._location}"
+            f"/publishers/anthropic/models/{self._model}:rawPredict"
+        )
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {creds.token}",
+                "Content-Type": "application/json",
+                "x-goog-user-project": self._project,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            if exc.code == 429:
+                raise ValueError(
+                    f"Vertex AI Claude ({self._location}/{self._model}) quota exceeded (HTTP 429). "
+                    "Upgrade GCP billing account or request Model Garden Claude quota in "
+                    f"project '{self._project}': {detail}"
+                ) from exc
+            raise ValueError(
+                f"Vertex AI Claude ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
+            ) from exc
+
+        text_parts = [
+            block.get("text", "")
+            for block in data.get("content", [])
+            if isinstance(block, dict) and block.get("type") == "text"
+        ]
+        usage_raw = data.get("usage", {})
+        usage = SimpleNamespace(
+            prompt_tokens=usage_raw.get("input_tokens", 0),
+            completion_tokens=usage_raw.get("output_tokens", 0),
+            total_tokens=usage_raw.get("input_tokens", 0) + usage_raw.get("output_tokens", 0),
+        )
+        return SimpleNamespace(
+            model=self._model,
+            choices=[SimpleNamespace(message=SimpleNamespace(content="".join(text_parts)))],
+            usage=usage,
+        )
+
+
+class _VertexOpenAICompatClient:
+    """Minimal chat.completions adapter calling Vertex AI OpenAI-compatible MaaS via ADC."""
+
+    def __init__(self, *, project: str, location: str, model: str) -> None:
+        self._project = project
+        self._location = location
+        self._model = model
+        self._aireview_model = model
+        self._aireview_source = "vertex-maas"
+        self.chat = self
+        self.completions = self
+
+    def create(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, str]],
+        temperature: float = 1.0,
+        n: int = 1,
+        seed: int = 0,
+        max_completion_tokens: int = MAX_COMPLETION_TOKENS,
+    ) -> Any:
+        import urllib.error
+        import urllib.request
+        from types import SimpleNamespace
+        import google.auth
+        import google.auth.transport.requests
+
+        del model, n, seed
+        creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+        creds.refresh(google.auth.transport.requests.Request())
+
+        host = (
+            "aiplatform.googleapis.com"
+            if self._location == "global"
+            else f"{self._location}-aiplatform.googleapis.com"
+        )
+        url = (
+            f"https://{host}/v1/projects/{self._project}/locations/{self._location}"
+            "/endpoints/openapi/chat/completions"
+        )
+        payload = {
+            "model": self._model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_completion_tokens,
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {creds.token}",
+                "Content-Type": "application/json",
+                "x-goog-user-project": self._project,
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=300) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            raise ValueError(
+                f"Vertex AI MaaS ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
+            ) from exc
+
+        msg = (data.get("choices") or [{}])[0].get("message") or {}
+        content = msg.get("content") or ""
+        usage_raw = data.get("usage") or {}
+        usage = SimpleNamespace(
+            prompt_tokens=usage_raw.get("prompt_tokens", 0),
+            completion_tokens=usage_raw.get("completion_tokens", 0),
+            total_tokens=usage_raw.get("total_tokens", 0),
+        )
+        return SimpleNamespace(
+            model=data.get("model") or self._model,
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+            usage=usage,
+        )
+
+
 def review_pdf(pdf_path: str | Path, *, client: Any | None = None) -> dict[str, Any]:
     """Review a PDF with the paper's final Automated Reviewer configuration."""
     paper_text = load_paper(pdf_path)
     if client is None:
         api_key = os.environ.get("OPENAI_API_KEY")
-        if not api_key:
-            raise ValueError("OPENAI_API_KEY is not configured")
-        client = OpenAI(api_key=api_key)
+        if api_key:
+            client = OpenAI(api_key=api_key)
+        elif os.environ.get("GOOGLE_CLOUD_PROJECT"):
+            project = os.environ["GOOGLE_CLOUD_PROJECT"]
+            location = os.environ.get(
+                "AIREVIEW_VERTEX_LOCATION",
+                os.environ.get("GOOGLE_CLOUD_LOCATION", "global"),
+            )
+            vertex_model = os.environ.get("AIREVIEW_VERTEX_MODEL", "openai/gpt-oss-120b-maas")
+            if vertex_model.lower().startswith("claude"):
+                client = _VertexAnthropicClient(
+                    project=project,
+                    location=location,
+                    model=vertex_model,
+                )
+            else:
+                client = _VertexOpenAICompatClient(
+                    project=project,
+                    location=location,
+                    model=vertex_model,
+                )
+        elif os.environ.get("GEMINI_API_KEY"):
+            gemini_model = os.environ.get("AIREVIEW_GEMINI_MODEL", "gemini-4-neon")
+            print(
+                f"aireview: using Gemini API ({gemini_model}) fallback; note same-provider self-review limits",
+                file=sys.stderr,
+            )
+            client = OpenAI(
+                api_key=os.environ["GEMINI_API_KEY"],
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+            )
+            client._aireview_model = gemini_model
+            client._aireview_source = "gemini"
+        else:
+            raise ValueError(
+                "none of OPENAI_API_KEY, GOOGLE_CLOUD_PROJECT (Vertex AI ADC), "
+                "or GEMINI_API_KEY is configured"
+            )
     return review_text(paper_text, client=client)
-
 
 def _write_json_atomic(path: Path, payload: str) -> None:
     target = path.expanduser().resolve()

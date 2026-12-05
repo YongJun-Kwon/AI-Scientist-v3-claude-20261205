@@ -34,6 +34,11 @@ defaults:
   - preset: null
 
 # Where the orchestrator wants a different default than the stage itself.
+agent:
+  name: claude
+  model: claude-opus-5-5
+  reasoning_effort: high
+
 investigation:
   execution:
     max_idea_cycles: 3                # investigation default: 20

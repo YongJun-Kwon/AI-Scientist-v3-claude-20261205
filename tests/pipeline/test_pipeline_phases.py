@@ -1209,7 +1209,7 @@ def test_profile_precedence_defaults_and_unknown_profile() -> None:
     assert cfg.ablations.get("execution.num_replications") == 5
     assert cfg.paper.get("paper_format") == "iclr"
     assert cfg.paper.get("final_outcome_policy") == "qualified_only"
-    assert cfg.agent.reasoning_effort is None
+    assert cfg.agent.reasoning_effort == "high"
     assert cfg.container.gpu_count == 0
     assert cfg.execution.phases == "task_drafting,investigation,ablations,final_evaluation,posthoc,paper"
 

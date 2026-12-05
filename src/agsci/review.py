@@ -90,8 +90,11 @@ def main(
 
     env_file: Path | None = args.env_file
     if env_file is None:
+        review_env_file = repo_root / ".env.review"
         default_env_file = repo_root / ".env"
-        if default_env_file.is_file():
+        if review_env_file.is_file():
+            env_file = review_env_file
+        elif default_env_file.is_file():
             env_file = default_env_file
     elif not env_file.is_file():
         print(f"agsci review: env file not found: {env_file}", file=sys.stderr)
@@ -99,11 +102,15 @@ def main(
 
     source = os.environ if environ is None else environ
     environment = final_ai_review_environment(source, env_file=env_file)
-    if not environment.get("OPENAI_API_KEY"):
+    if (
+        not environment.get("OPENAI_API_KEY")
+        and not environment.get("GOOGLE_CLOUD_PROJECT")
+        and not environment.get("GEMINI_API_KEY")
+    ):
         where = f" or in {env_file}" if env_file is not None else ""
         print(
-            "agsci review: OPENAI_API_KEY is not set in the environment"
-            f"{where}; export it or pass --env-file",
+            "agsci review: none of OPENAI_API_KEY, GOOGLE_CLOUD_PROJECT (Vertex AI ADC), "
+            f"or GEMINI_API_KEY is set in the environment{where}; export one or pass --env-file",
             file=sys.stderr,
         )
         return 1

@@ -122,6 +122,8 @@ RUN npm install -g "autoillustrate@${AUTOILLUSTRATE_VERSION}" \
     && python -m venv /opt/autoillustrate-venv \
     && /opt/autoillustrate-venv/bin/pip install --no-cache-dir --require-hashes \
       -r "$AUTOILLUSTRATE_HOME/requirements.txt"
+COPY src/docker/agent-cli/autoillustrate_vertex_gemini.patch /tmp/autoillustrate_vertex_gemini.patch
+RUN cd "$AUTOILLUSTRATE_HOME" && git apply /tmp/autoillustrate_vertex_gemini.patch && rm -f /tmp/autoillustrate_vertex_gemini.patch
 ENV AUTOILLUSTRATE_CHROME=/usr/bin/chromium
 ENV VENV_PY=/opt/autoillustrate-venv/bin/python
 

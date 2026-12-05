@@ -8,9 +8,9 @@ run_id: null
 
 agent:
   name: claude
-  model: null
+  model: claude-opus-5-5
   profile: null
-  reasoning_effort: null
+  reasoning_effort: high
   pool: []
   models: {}
 

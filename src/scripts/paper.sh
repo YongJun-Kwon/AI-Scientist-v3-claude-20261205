@@ -543,7 +543,7 @@ export PAPER_OPENAI_API_KEY_CONTEXT
 
 # GEMINI_API_KEY provides the automatic enhancement and audit fallback when
 # OPENAI_API_KEY is unavailable; a missing key never blocks deterministic export.
-if [ -n "${GEMINI_API_KEY:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GEMINI_API_KEY"; }; then
+if [ -n "${GEMINI_API_KEY:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GEMINI_API_KEY"; } || { [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && { [ -n "${GOOGLE_CLOUD_PROJECT:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GOOGLE_CLOUD_PROJECT"; }; }; }; then
   PAPER_GEMINI_API_KEY_AVAILABLE="true"
   PAPER_GEMINI_API_KEY_CONTEXT="GEMINI_API_KEY is available as the automatic concept-figure fallback when OPENAI_API_KEY is unavailable."
 else

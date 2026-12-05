@@ -3,12 +3,12 @@
     "ablations": {
       "config": {
         "agent": {
-          "model": null,
+          "model": "claude-opus-5-5",
           "models": {},
           "name": "claude",
           "pool": [],
           "profile": null,
-          "reasoning_effort": null
+          "reasoning_effort": "high"
         },
         "container": {
           "auth_root": "~",
@@ -68,12 +68,12 @@
       "21600"
     ],
     "investigation": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -152,9 +152,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -197,9 +197,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -240,12 +240,12 @@
     },
     "posthoc": {
       "agent": {
-        "model": null,
+        "model": "claude-opus-5-5",
         "models": {},
         "name": "claude",
         "pool": [],
         "profile": null,
-        "reasoning_effort": null
+        "reasoning_effort": "high"
       },
       "container": {
         "auth_root": "~",
@@ -284,12 +284,12 @@
       "run_id": "20260101_000000"
     },
     "task_drafting": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -735,12 +735,12 @@
     "ablations": {
       "config": {
         "agent": {
-          "model": null,
+          "model": "claude-opus-5-5",
           "models": {},
           "name": "claude",
           "pool": [],
           "profile": null,
-          "reasoning_effort": null
+          "reasoning_effort": "high"
         },
         "container": {
           "auth_root": "~",
@@ -800,12 +800,12 @@
       "21600"
     ],
     "investigation": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "False",
       "container.env_file": "",
@@ -884,9 +884,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "0",
       "CONTAINER_AUTH_ROOT": "$HOME",
       "CONTAINER_ENV_FILE": "",
@@ -929,9 +929,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "0",
       "CONTAINER_AUTH_ROOT": "$HOME",
       "CONTAINER_ENV_FILE": "",
@@ -972,12 +972,12 @@
     },
     "posthoc": {
       "agent": {
-        "model": null,
+        "model": "claude-opus-5-5",
         "models": {},
         "name": "claude",
         "pool": [],
         "profile": null,
-        "reasoning_effort": null
+        "reasoning_effort": "high"
       },
       "container": {
         "auth_root": "~",
@@ -1016,12 +1016,12 @@
       "run_id": "20260101_000000"
     },
     "task_drafting": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "False",
       "container.env_file": "",
@@ -1101,12 +1101,12 @@
     "ablations": {
       "config": {
         "agent": {
-          "model": null,
+          "model": "claude-opus-5-5",
           "models": {},
           "name": "claude",
           "pool": [],
           "profile": null,
-          "reasoning_effort": null
+          "reasoning_effort": "high"
         },
         "container": {
           "auth_root": "~",
@@ -1166,12 +1166,12 @@
       "21600"
     ],
     "investigation": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -1250,9 +1250,9 @@
       "ABLATIONS_DIR": "results/golden/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -1295,9 +1295,9 @@
       "ABLATIONS_DIR": "results/golden/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -1338,12 +1338,12 @@
     },
     "posthoc": {
       "agent": {
-        "model": null,
+        "model": "claude-opus-5-5",
         "models": {},
         "name": "claude",
         "pool": [],
         "profile": null,
-        "reasoning_effort": null
+        "reasoning_effort": "high"
       },
       "container": {
         "auth_root": "~",
@@ -1382,12 +1382,12 @@
       "run_id": "20260101_000000"
     },
     "task_drafting": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -1467,12 +1467,12 @@
     "ablations": {
       "config": {
         "agent": {
-          "model": null,
+          "model": "claude-opus-5-5",
           "models": {},
           "name": "claude",
           "pool": [],
           "profile": null,
-          "reasoning_effort": null
+          "reasoning_effort": "high"
         },
         "container": {
           "auth_root": "~",
@@ -1542,12 +1542,12 @@
       "99"
     ],
     "investigation": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -1626,9 +1626,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -1671,9 +1671,9 @@
       "ABLATIONS_DIR": "results/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -1714,12 +1714,12 @@
     },
     "posthoc": {
       "agent": {
-        "model": null,
+        "model": "claude-opus-5-5",
         "models": {},
         "name": "claude",
         "pool": [],
         "profile": null,
-        "reasoning_effort": null
+        "reasoning_effort": "high"
       },
       "container": {
         "auth_root": "~",
@@ -1758,12 +1758,12 @@
       "run_id": "20260101_000000"
     },
     "task_drafting": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -1843,12 +1843,12 @@
     "ablations": {
       "config": {
         "agent": {
-          "model": null,
+          "model": "claude-opus-5-5",
           "models": {},
           "name": "claude",
           "pool": [],
           "profile": null,
-          "reasoning_effort": null
+          "reasoning_effort": "high"
         },
         "container": {
           "auth_root": "~",
@@ -1908,12 +1908,12 @@
       "21600"
     ],
     "investigation": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",
@@ -1992,9 +1992,9 @@
       "ABLATIONS_DIR": "results/golden/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -2037,9 +2037,9 @@
       "ABLATIONS_DIR": "results/golden/circpack/claude/20260101_000000/ablations",
       "AGENT": "claude",
       "AGENT_LOG_MAX_BYTES": "16777216",
-      "AGENT_MODEL": "",
+      "AGENT_MODEL": "claude-opus-5-5",
       "AGENT_PROFILE": "",
-      "AGENT_REASONING_EFFORT": "",
+      "AGENT_REASONING_EFFORT": "high",
       "CONTAINERIZE": "1",
       "CONTAINER_AUTH_ROOT": "~",
       "CONTAINER_ENV_FILE": ".env",
@@ -2080,12 +2080,12 @@
     },
     "posthoc": {
       "agent": {
-        "model": null,
+        "model": "claude-opus-5-5",
         "models": {},
         "name": "claude",
         "pool": [],
         "profile": null,
-        "reasoning_effort": null
+        "reasoning_effort": "high"
       },
       "container": {
         "auth_root": "~",
@@ -2124,12 +2124,12 @@
       "run_id": "20260101_000000"
     },
     "task_drafting": {
-      "agent.model": "null",
+      "agent.model": "claude-opus-5-5",
       "agent.models": "{}",
       "agent.name": "claude",
       "agent.pool": "[]",
       "agent.profile": "null",
-      "agent.reasoning_effort": "null",
+      "agent.reasoning_effort": "high",
       "container.auth_root": "~",
       "container.enabled": "True",
       "container.env_file": ".env",

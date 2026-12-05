@@ -32,6 +32,9 @@ def describe_pipeline_review(
 
 
 def _review_env_file(cfg: PipelineConfig, *, repo_root: Path) -> Path | None:
+    review_override = repo_root / ".env.review"
+    if review_override.is_file():
+        return review_override
     configured = str(cfg.container.env_file or "")
     if not configured:
         return None

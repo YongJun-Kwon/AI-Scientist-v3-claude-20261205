@@ -1,0 +1,169 @@
+diff -ruN a/dist/cli.js b/dist/cli.js
+--- a/dist/cli.js	2026-12-05 17:11:12.000000000 +0900
++++ b/dist/cli.js	2026-12-05 20:48:18.000000000 +0900
+@@ -72,7 +72,7 @@
+                             model), and codex ignores it.
+ 
+ Vision-audit options:
+-      --audit-vlm <m>       gpt-6-astra | gpt-5.5 | gemini-3.1-pro (default:
++      --audit-vlm <m>       gpt-6-astra | gpt-5.5 | gemini-3.1-pro | gemini-4-neon (default:
+                             gpt-6-astra, at high reasoning effort).
+                             Vision model for the content audits — Phase 3
+                             panel inspect AND Phase 6 verify Stage A (one
+@@ -214,7 +214,7 @@
+ // Other agents keep headless's own defaults.
+ const DEFAULT_AGENT_MODEL_OVERRIDES = {
+     claude: "claude-opus-5-5",
+-    gemini: "gemini-3.1-pro-preview",
++    gemini: "gemini-4-neon",
+ };
+ const RESUME_PHASES = {
+     "1": 1, plan: 1,
+diff -ruN a/dist/context.js b/dist/context.js
+--- a/dist/context.js	2026-12-05 17:11:13.000000000 +0900
++++ b/dist/context.js	2026-12-05 20:48:18.000000000 +0900
+@@ -29,7 +29,7 @@
+ // set $AUDIT_VLM / $UNIT_TEST_VLM, which the sub-agents inherit and
+ // inspect_panel.py / verify.py read as their defaults. Keep in sync with
+ // VLM_REGISTRY / UT_BACKEND_CHOICES in scripts/verify.py + inspect_panel.py.
+-export const AUDIT_VLMS = ["gpt-6-astra", "gpt-5.5", "gemini-3.1-pro"];
++export const AUDIT_VLMS = ["gpt-6-astra", "gpt-5.5", "gemini-3.1-pro", "gemini-4-neon"];
+ export const DEFAULT_AUDIT_VLM = "gpt-6-astra";
+ export const UNIT_TEST_VLMS = ["auto", "openai", "openai-single", "gemini", "gemini-single", "codex"];
+ export const DEFAULT_UNIT_TEST_VLM = "openai-single";
+diff -ruN a/dist/doctor.js b/dist/doctor.js
+--- a/dist/doctor.js	2026-12-05 17:11:13.000000000 +0900
++++ b/dist/doctor.js	2026-12-05 20:45:12.000000000 +0900
+@@ -58,7 +58,7 @@
+ // change. Already-exported values win.
+ export function withDotenvCredentials(env, cwd = process.cwd()) {
+     const out = { ...env };
+-    for (const key of ["OPENAI_API_KEY", "GEMINI_API_KEY"]) {
++    for (const key of ["OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_CLOUD_PROJECT", "GOOGLE_CLOUD_LOCATION", "GOOGLE_GENAI_USE_VERTEXAI"]) {
+         if (out[key])
+             continue;
+         const value = dotenvValue(key, cwd);
+@@ -290,11 +290,21 @@
+     const inEnv = Boolean(env.GEMINI_API_KEY);
+     const value = inEnv ? env.GEMINI_API_KEY : dotenvValue("GEMINI_API_KEY", cwd);
+     const inDotenv = value !== undefined && !inEnv;
++    const useVertex = /^(1|true|yes)$/i.test(String(env.GOOGLE_GENAI_USE_VERTEXAI || dotenvValue("GOOGLE_GENAI_USE_VERTEXAI", cwd) || ""));
++    const vertexProject = env.GOOGLE_CLOUD_PROJECT || dotenvValue("GOOGLE_CLOUD_PROJECT", cwd);
++    const hasVertex = Boolean(useVertex && vertexProject);
++    const ok = inEnv || inDotenv || hasVertex;
+     return {
+         name: "GEMINI_API_KEY",
+-        ok: inEnv || inDotenv,
+-        detail: (inEnv ? "set in environment" : inDotenv ? "found in ./.env" : "not set") + keyTail(value),
+-        hint: inEnv || inDotenv ? undefined : "export GEMINI_API_KEY or add it to ./.env (needed by the nanobanana --enhance-model in Phase 5, or a gemini-3.1-pro --audit-vlm / --unit-test-vlm in Phases 3/6)",
++        ok,
++        detail: inEnv
++            ? "set in environment" + keyTail(value)
++            : inDotenv
++                ? "found in ./.env" + keyTail(value)
++                : hasVertex
++                    ? `Vertex AI ADC (project=${vertexProject})`
++                    : "not set",
++        hint: ok ? undefined : "export GEMINI_API_KEY or add it to ./.env (needed by the nanobanana --enhance-model in Phase 5, or a gemini-3.1-pro --audit-vlm / --unit-test-vlm in Phases 3/6)",
+     };
+ }
+ // OAuth-backend check (credentials report, not preflight): verifies the codex
+diff -ruN a/dist/metrics.js b/dist/metrics.js
+--- a/dist/metrics.js	2026-12-05 17:11:13.000000000 +0900
++++ b/dist/metrics.js	2026-12-05 21:26:57.000000000 +0900
+@@ -22,6 +22,8 @@
+     tokens: {
+         "gemini-3.1-flash-image": { inputPerMTok: 0.3, outputPerMTok: 30.0 },
+         "gemini-3-pro-image": { inputPerMTok: 2.0, outputPerMTok: 120.0 },
++        "gemini-nano-banana-2.1": { inputPerMTok: 1.5, outputPerMTok: 30.0 },
++        "gemini-4-neon": { inputPerMTok: 3.0, outputPerMTok: 15.0 },
+         // gpt-5.5 standard tier, verified 2026-08 (OpenRouter/OpenAI). $1.25/$10 was
+         // GPT-5, not 5.5. A reported Aug-22 cut to $4/$20 is unconfirmed on OpenAI's
+         // own page; using the listed standard rate.
+diff -ruN a/scripts/enhance.py b/scripts/enhance.py
+--- a/scripts/enhance.py	2026-12-05 17:11:13.000000000 +0900
++++ b/scripts/enhance.py	2026-12-05 20:48:18.000000000 +0900
+@@ -102,6 +102,8 @@
+                        "max_image_size": "2K"},
+     "nanobanana-pro": {"backend": "gemini", "model": "gemini-3-pro-image",
+                        "max_image_size": "4K"},
++    "gemini-nano-banana-2.1": {"backend": "gemini", "model": "gemini-nano-banana-2.1",
++                               "max_image_size": "2K"},
+     "codex":          {"backend": "codex",
+                        "model": "gpt-image-2 (codex $imagegen)"},
+ }
+@@ -768,11 +770,14 @@
+ 
+ def _call_gemini(model: str, aspect_ratio: str, image_size: str,
+                  img_bytes: bytes, prompt: str, out_path: Path, workdir) -> int:
++    use_vertex = False
+     if not os.environ.get("GEMINI_API_KEY"):
+         from_dotenv = load_dotenv_key("GEMINI_API_KEY")
+         if from_dotenv:
+             os.environ["GEMINI_API_KEY"] = from_dotenv
+             print("loaded GEMINI_API_KEY from .env")
++        elif os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes") and os.environ.get("GOOGLE_CLOUD_PROJECT"):
++            use_vertex = True
+         else:
+             print("ERROR: GEMINI_API_KEY is not set in env or .env (cwd).",
+                   file=sys.stderr)
+@@ -789,9 +794,16 @@
+         )
+         return 2
+ 
+-    # Explicit key: a bare Client() prefers GOOGLE_API_KEY when both are
+-    # set, but the preflight above only guarantees GEMINI_API_KEY.
+-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
++    if use_vertex:
++        client = genai.Client(
++            vertexai=True,
++            project=os.environ["GOOGLE_CLOUD_PROJECT"],
++            location=os.environ.get("GOOGLE_CLOUD_LOCATION", "global"),
++        )
++    else:
++        # Explicit key: a bare Client() prefers GOOGLE_API_KEY when both are
++        # set, but the preflight above only guarantees GEMINI_API_KEY.
++        client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+     print(f"calling {model} (aspect={aspect_ratio}, resolution={image_size}) ...")
+     started = time.perf_counter()
+     try:
+diff -ruN a/scripts/inspect_panel.py b/scripts/inspect_panel.py
+--- a/scripts/inspect_panel.py	2026-12-05 17:11:13.000000000 +0900
++++ b/scripts/inspect_panel.py	2026-12-05 20:48:18.000000000 +0900
+@@ -107,6 +107,7 @@
+                        "reasoning_effort": "high"},
+     "gpt-5.5":        {"backend": "openai", "model": "gpt-5.5"},
+     "gemini-3.1-pro": {"backend": "gemini", "model": "gemini-3.1-pro-preview"},
++    "gemini-4-neon":  {"backend": "gemini", "model": "gemini-4-neon"},
+ }
+ VLM_CHOICES = list(VLM_REGISTRY)
+ 
+@@ -964,6 +965,8 @@
+         os.environ["GEMINI_API_KEY"] = from_dotenv
+         print("loaded GEMINI_API_KEY from .env")
+         return None
++    if os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes") and os.environ.get("GOOGLE_CLOUD_PROJECT"):
++        return None
+     print("ERROR: GEMINI_API_KEY is not set in env or .env (cwd).",
+           file=sys.stderr)
+     return 2
+diff -ruN a/scripts/verify.py b/scripts/verify.py
+--- a/scripts/verify.py	2026-12-05 17:11:13.000000000 +0900
++++ b/scripts/verify.py	2026-12-05 20:48:18.000000000 +0900
+@@ -117,6 +117,7 @@
+                        "reasoning_effort": "high"},
+     "gpt-5.5":        {"backend": "openai", "model": "gpt-5.5"},
+     "gemini-3.1-pro": {"backend": "gemini", "model": "gemini-3.1-pro-preview"},
++    "gemini-4-neon":  {"backend": "gemini", "model": "gemini-4-neon"},
+ }
+ VLM_CHOICES = list(VLM_REGISTRY)
+ # OpenAI VLM the `openai*` Stage B modes fall back to when Stage A runs on
+@@ -1518,6 +1519,8 @@
+         if from_dotenv:
+             os.environ["GEMINI_API_KEY"] = from_dotenv
+             print("loaded GEMINI_API_KEY from .env")
++        elif os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").lower() in ("1", "true", "yes") and os.environ.get("GOOGLE_CLOUD_PROJECT"):
++            pass
+         else:
+             print("ERROR: GEMINI_API_KEY is not set in env or .env (cwd).",
+                   file=sys.stderr)

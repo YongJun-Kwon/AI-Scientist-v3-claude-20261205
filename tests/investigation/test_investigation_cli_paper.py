@@ -1503,8 +1503,8 @@ def test_concept_figure_backend_selection_runtime_environment_and_outer_env_file
         _env(),
     )
     assert result.stdout.splitlines() == [
-        "openai=--enhance-model gpt-image-2 --audit-vlm gpt-5.5 --unit-test-vlm openai-single|OPENAI_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_BEARER_TOKEN_BEDROCK ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN",
-        "gemini=--enhance-model nanobanana-pro --audit-vlm gemini-3.1-pro --unit-test-vlm gemini-single|GEMINI_API_KEY CODEX_API_KEY OPENAI_API_KEY",
+        "openai=--enhance-model gpt-image-2.5-sunburst --audit-vlm gpt-6-astra --unit-test-vlm openai-single|OPENAI_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_BEARER_TOKEN_BEDROCK ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN",
+        "gemini=--enhance-model gemini-nano-banana-2.1 --audit-vlm gemini-4-neon --unit-test-vlm gemini-single|GEMINI_API_KEY CODEX_API_KEY OPENAI_API_KEY",
         "none=--skip-enhance --panel-inspects 0|AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_BEARER_TOKEN_BEDROCK ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN",
         "cursor=CURSOR_API_KEY|CURSOR_CLI_BIN",
         "pi=AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_BEARER_TOKEN_BEDROCK|PI_CODING_AGENT_PROVIDER PI_CODING_AGENT_MODEL PI_CODING_AGENT_MODELS AWS_REGION AWS_DEFAULT_REGION",

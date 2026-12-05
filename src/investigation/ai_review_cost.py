@@ -20,7 +20,23 @@ _GPT_5_6_TERRA_PRICE = ApiTokenPrice(
     pricing_source="openai",
     pricing_status="pinned",
 )
+_GPT_6_2_ASTRA_PRICE = ApiTokenPrice(
+    input_per_million=Decimal("8.00"),
+    cached_input_per_million=Decimal("0.40"),
+    output_per_million=Decimal("40.00"),
+    pricing_source="openai",
+    pricing_status="pinned",
+)
+_GEMINI_4_NEON_PRICE = ApiTokenPrice(
+    input_per_million=Decimal("3.00"),
+    cached_input_per_million=Decimal("0.15"),
+    output_per_million=Decimal("15.00"),
+    pricing_source="google",
+    pricing_status="pinned",
+)
 _REVIEW_TOKEN_PRICES = {
+    "gpt-6.2-astra": _GPT_6_2_ASTRA_PRICE,
+    "gemini-4-neon": _GEMINI_4_NEON_PRICE,
     "gpt-5.6-terra": _GPT_5_6_TERRA_PRICE,
 }
 
@@ -30,6 +46,7 @@ def record_review_api_cost(
     *,
     stage: str,
     model: str,
+    source: str = "openai",
     failed: bool = False,
 ) -> None:
     root = os.environ.get("AGENTIC_COST_ROOT")
@@ -45,7 +62,7 @@ def record_review_api_cost(
                 phase="review",
                 stage=stage,
                 invocation_id=invocation_id,
-                source="openai",
+                source=source,
                 model=model,
             )
         else:
@@ -55,8 +72,8 @@ def record_review_api_cost(
                 phase="review",
                 stage=stage,
                 invocation_id=invocation_id,
-                source="openai",
-                token_prices=_REVIEW_TOKEN_PRICES,
+                source=source,
+                token_prices=_REVIEW_TOKEN_PRICES if source in ("openai", "gemini") else None,
             )
     except Exception as exc:
         print(f"[cost] warning: accounting unavailable ({type(exc).__name__})", file=sys.stderr)
