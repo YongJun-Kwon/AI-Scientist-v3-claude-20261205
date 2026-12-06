@@ -349,9 +349,18 @@ def _record_review_cost(
         print(f"[cost] warning: accounting unavailable ({type(exc).__name__})", file=sys.stderr)
 
 
+class _VertexRetryableError(RuntimeError):
+    """Transient HTTP 429/5xx or network error from Vertex AI review fallback."""
+
+
 @backoff.on_exception(
     backoff.expo,
-    (openai.RateLimitError, openai.APITimeoutError, openai.InternalServerError),
+    (
+        openai.RateLimitError,
+        openai.APITimeoutError,
+        openai.InternalServerError,
+        _VertexRetryableError,
+    ),
     max_tries=6,
 )
 def _get_response(
@@ -548,7 +557,7 @@ class _VertexAnthropicClient:
         ]
         payload: dict[str, Any] = {
             "anthropic_version": "vertex-2023-10-16",
-            "max_tokens": min(max_completion_tokens, 8192),
+            "max_tokens": min(max_completion_tokens, MAX_COMPLETION_TOKENS),
             "temperature": temperature,
             "messages": user_messages,
         }
@@ -579,14 +588,16 @@ class _VertexAnthropicClient:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:300]
-            if exc.code == 429:
-                raise ValueError(
-                    f"Vertex AI Claude ({self._location}/{self._model}) quota exceeded (HTTP 429). "
-                    "Upgrade GCP billing account or request Model Garden Claude quota in "
-                    f"project '{self._project}': {detail}"
+            if exc.code in (429, 500, 502, 503, 504):
+                raise _VertexRetryableError(
+                    f"Vertex AI Claude ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
                 ) from exc
             raise ValueError(
                 f"Vertex AI Claude ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise _VertexRetryableError(
+                f"Vertex AI Claude ({self._location}/{self._model}) transport error: {exc}"
             ) from exc
 
         text_parts = [
@@ -635,7 +646,7 @@ class _VertexOpenAICompatClient:
         import google.auth
         import google.auth.transport.requests
 
-        del model, n, seed
+        del model, n
         creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
         creds.refresh(google.auth.transport.requests.Request())
 
@@ -652,6 +663,7 @@ class _VertexOpenAICompatClient:
             "model": self._model,
             "messages": messages,
             "temperature": temperature,
+            "seed": seed,
             "max_tokens": max_completion_tokens,
         }
         req = urllib.request.Request(
@@ -669,8 +681,16 @@ class _VertexOpenAICompatClient:
                 data = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:300]
+            if exc.code in (429, 500, 502, 503, 504):
+                raise _VertexRetryableError(
+                    f"Vertex AI MaaS ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
+                ) from exc
             raise ValueError(
                 f"Vertex AI MaaS ({self._location}/{self._model}) HTTP {exc.code}: {detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise _VertexRetryableError(
+                f"Vertex AI MaaS ({self._location}/{self._model}) transport error: {exc}"
             ) from exc
 
         msg = (data.get("choices") or [{}])[0].get("message") or {}
@@ -695,7 +715,10 @@ def review_pdf(pdf_path: str | Path, *, client: Any | None = None) -> dict[str, 
         api_key = os.environ.get("OPENAI_API_KEY")
         if api_key:
             client = OpenAI(api_key=api_key)
-        elif os.environ.get("GOOGLE_CLOUD_PROJECT"):
+        elif (
+            os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower() in ("1", "true", "yes")
+            and os.environ.get("GOOGLE_CLOUD_PROJECT")
+        ):
             project = os.environ["GOOGLE_CLOUD_PROJECT"]
             location = os.environ.get(
                 "AIREVIEW_VERTEX_LOCATION",

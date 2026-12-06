@@ -45,6 +45,7 @@ RUN set -eux; \
       curl \
       git \
       jq \
+      poppler-utils \
       procps \
       texlive-bibtex-extra \
       texlive-fonts-recommended \
@@ -124,6 +125,8 @@ RUN npm install -g "autoillustrate@${AUTOILLUSTRATE_VERSION}" \
       -r "$AUTOILLUSTRATE_HOME/requirements.txt"
 COPY src/docker/agent-cli/autoillustrate_vertex_gemini.patch /tmp/autoillustrate_vertex_gemini.patch
 RUN cd "$AUTOILLUSTRATE_HOME" && git apply /tmp/autoillustrate_vertex_gemini.patch && rm -f /tmp/autoillustrate_vertex_gemini.patch
+COPY src/docker/agent-cli/apply_runtime_patches.py /tmp/apply_runtime_patches.py
+RUN python3 /tmp/apply_runtime_patches.py && rm -f /tmp/apply_runtime_patches.py
 ENV AUTOILLUSTRATE_CHROME=/usr/bin/chromium
 ENV VENV_PY=/opt/autoillustrate-venv/bin/python
 

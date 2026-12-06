@@ -11,6 +11,7 @@ import pytest
 
 from src.agsci import doctor, inspector, review
 from src.agsci.main import main
+from src.pipeline.config import PipelineConfig
 
 
 # --- dispatch -----------------------------------------------------------------
@@ -211,7 +212,9 @@ def test_doctor_resolved_run_reads_overrides_like_run_and_fails_on_bad_override(
     )
     payload = json.loads(capsys.readouterr().out)
     checks = {check["name"]: check for check in payload["checks"]}
-    assert checks["resolved run"]["detail"].startswith("agent=claude mode=container")
+    assert checks["resolved run"]["detail"].startswith(
+        f"agent={PipelineConfig().agent.name} mode=container"
+    )
     assert "gpu_count=2" in checks["resolved run"]["detail"]
     assert checks["required gpus"]["status"] == "ok"
     assert checks["agent cli"]["status"] == "ok"
@@ -299,7 +302,9 @@ def test_doctor_requires_docker_for_a_native_runs_paper_phase(tmp_path, capsys) 
     assert checks["paper container"]["status"] == "ok"
     assert checks["docker daemon"]["status"] == "fail"  # the paper container needs a working daemon
     assert rc == 1
-    assert checks["resolved run"]["detail"].startswith("agent=claude mode=native (paper in Docker)")
+    assert checks["resolved run"]["detail"].startswith(
+        f"agent={PipelineConfig().agent.name} mode=native (paper in Docker)"
+    )
     assert checks["env file"]["detail"] != "none configured"  # the paper container mounts .env
 
 
@@ -467,6 +472,26 @@ def test_doctor_selected_agent_cli_and_credentials(tmp_path) -> None:
     assert doctor.check_auth_root(cfg).status == "ok"
     gone = _run_config(**{"container.auth_root": str(auth_root / "absent")})
     assert doctor.check_auth_root(gone).status == "fail"
+
+    # gemini accepts Vertex AI ADC or GOOGLE_APPLICATION_CREDENTIALS when explicitly enabled
+    v_host = _healthy_host(tmp_path / "vertex")
+    v_auth = tmp_path / "vertex_auth"
+    v_auth.mkdir()
+    v_cfg = _run_config(
+        **{"agent.name": "gemini", "container.env_file": "", "container.auth_root": str(v_auth)}
+    )
+    v_host.environ = {"GOOGLE_CLOUD_PROJECT": "demo-proj", "GOOGLE_APPLICATION_CREDENTIALS": "/sa.json"}
+    assert doctor.check_selected_credentials(v_host, v_cfg).status == "warn"
+    v_host.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "true"
+    sa_res = doctor.check_selected_credentials(v_host, v_cfg)
+    assert sa_res.status == "ok" and "GOOGLE_APPLICATION_CREDENTIALS" in sa_res.detail
+    v_host.environ.pop("GOOGLE_APPLICATION_CREDENTIALS")
+    assert doctor.check_selected_credentials(v_host, v_cfg).status == "warn"
+    adc_file = v_auth / ".config" / "gcloud" / "application_default_credentials.json"
+    adc_file.parent.mkdir(parents=True)
+    adc_file.write_text("{}\n", encoding="utf-8")
+    adc_res = doctor.check_selected_credentials(v_host, v_cfg)
+    assert adc_res.status == "ok" and str(adc_file) in adc_res.detail
 
 
 def test_doctor_task_scaffold_and_preset_checks(tmp_path) -> None:

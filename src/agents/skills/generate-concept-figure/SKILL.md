@@ -21,8 +21,8 @@ The pipeline shells out to several tools. Confirm them before claiming a hard fa
 - **`drawio` desktop CLI** on `PATH` (headless export). Without it Phases 2/4 cannot export.
 - **`autoillustrate` and `headless`** on `PATH`, plus the selected agent CLI (`claude`, `codex`, `cursor`, `gemini`, `opencode`, or `pi`).
 - For environment-authenticated OpenCode phase agents, set `PAPER_CONCEPT_FIGURE_AGENT_PROVIDER` to exactly one of `openai`, `gemini`, or `anthropic`; only that provider credential is forwarded.
-- **`OPENAI_API_KEY`** — the default VLM backend (`gpt-5.5`) for the Phase 3 per-panel inspection and the Phase 6 verification, and the image model (`gpt-image-2`) for the Phase 5 restyle. Without it those VLM calls and the restyle cannot run; you can still ship the deterministic Phase 4 export with `--skip-enhance`.
-- **`GEMINI_API_KEY`** — optional fallback. When OpenAI is unavailable, the paper orchestrator selects `nanobanana-pro`, `gemini-3.1-pro`, and `gemini-single` for enhancement and audits.
+- **`OPENAI_API_KEY`** — the default VLM backend (`gpt-6-astra`) for the Phase 3 per-panel inspection and the Phase 6 verification, and the image model (`gpt-image-2.5-sunburst`) for the Phase 5 restyle. Without it those VLM calls and the restyle cannot run; you can still ship the deterministic Phase 4 export with `--skip-enhance`.
+- **`GEMINI_API_KEY`** — optional fallback. When OpenAI is unavailable, the paper orchestrator selects `gemini-nano-banana-2.1`, `gemini-4-neon`, and `gemini-single` for enhancement and audits.
 - **A Python venv** with the toolkit deps. The container image bakes one and exposes its interpreter as `$VENV_PY`.
 
 Before deciding a key is missing, check the active environment directly. OpenAI is the default; Gemini is the automatic fallback:

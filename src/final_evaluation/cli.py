@@ -4,14 +4,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+
+from src.investigation.task_contract import TASK_CONTRACT_FILENAME
 
 from .runner import (
     FinalEvaluationError,
     FinalEvaluationInfrastructureError,
     run_final_evaluation,
 )
+
+FINAL_EVAL_SKIPPED_RC = 5
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -31,6 +36,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.timeout_seconds < 1:
         print("--timeout-seconds must be positive", file=sys.stderr)
         return 2
+    contract_path = args.task_dir / TASK_CONTRACT_FILENAME
+    if args.task_dir.is_dir():
+        try:
+            os.lstat(contract_path)
+        except FileNotFoundError:
+            print(
+                json.dumps({"status": "skipped", "reason": "no_task_contract"}, sort_keys=True)
+            )
+            return FINAL_EVAL_SKIPPED_RC
+        except OSError:
+            pass  # Fail closed inside run_final_evaluation on unreadable/invalid paths.
     try:
         result = run_final_evaluation(
             task_dir=args.task_dir,

@@ -114,12 +114,32 @@ def investigation_journals(investigation: Path) -> list[Path]:
     return [path for pattern in patterns for path in investigation.glob(pattern)]
 
 
+def downstream_phase_artifacts(run_dir: Path) -> list[Path]:
+    patterns = (
+        "ablations/events.jsonl",
+        "ablations/*.log",
+        "ablations/variants/*/events.jsonl",
+        "posthoc/events.jsonl",
+        "posthoc/*.log",
+        "posthoc/analyses/*/*.log",
+        "paper/paper_events_*.jsonl",
+        "paper/paper_*_agent_*.log",
+        "paper/paper_agent_*.log",
+        "paper/ai_review*.log",
+        "paper/revision*/*.log",
+        "final_evaluation/final_manifest.json",
+        "metrics/cost_events.jsonl",
+    )
+    return [path for pattern in patterns for path in run_dir.glob(pattern)]
+
+
 def pipeline_summary(run_dir: Path, now: datetime, stale_minutes: float, last_evaluation: float | None) -> dict[str, Any]:
     events = latest_session(read_jsonl(run_dir / PIPELINE_JOURNAL))
     start = events[0] if events and events[0].get("event") == "pipeline_start" else {}
     end = next((e for e in reversed(events) if e.get("event") == "pipeline_end"), None)
     activity_times = [t.timestamp() for t in (parse_time(e.get("timestamp")) for e in events) if t]
     activity_times += [t for t in map(mtime, investigation_journals(run_dir / "investigation")) if t]
+    activity_times += [t for t in map(mtime, downstream_phase_artifacts(run_dir)) if t]
     if last_evaluation:
         activity_times.append(last_evaluation)
     idle_minutes = (now.timestamp() - max(activity_times)) / 60 if activity_times else None

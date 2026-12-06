@@ -69,7 +69,7 @@ tasks. Do NOT limit your analysis to the primary task — cover all tasks that h
 - Minimum references: `{{PAPER_MIN_REFS}}`
 - Maximum references: `{{PAPER_MAX_REFS}}`
 - Global memory summary: `{{GLOBAL_MEMORY_SUMMARY_PATH}}`
-- Concept-figure VLM/restyle API status (primary — OpenAI gpt-5.5 inspection/verification + gpt-image-2 restyle): {{PAPER_OPENAI_API_KEY_CONTEXT}}
+- Concept-figure VLM/restyle API status (primary — OpenAI gpt-6-astra inspection/verification + gpt-image-2.5-sunburst restyle): {{PAPER_OPENAI_API_KEY_CONTEXT}}
 - Concept-figure Gemini fallback status (selected automatically when OpenAI is unavailable): {{PAPER_GEMINI_API_KEY_CONTEXT}}
 
 # Edit Context

@@ -682,6 +682,39 @@ def test_gpu_selector_quoting_and_cli_infrastructure_exit_code(
     assert exit_code == 4
 
 
+def test_final_evaluation_cli_skips_missing_contract_and_fails_closed_on_broken_symlink(
+    tmp_path: Path,
+) -> None:
+    from src.final_evaluation import cli
+
+    no_contract_task = tmp_path / "no_contract_task"
+    no_contract_task.mkdir()
+    assert (
+        cli.main([
+            "--task-dir", str(no_contract_task),
+            "--investigation-results-dir", str(tmp_path / "inv"),
+            "--output-dir", str(tmp_path / "final_skip"),
+            "--python-bin", "python",
+            "--container-image", "image",
+        ])
+        == cli.FINAL_EVAL_SKIPPED_RC
+    )
+
+    broken_symlink_task = tmp_path / "broken_symlink_task"
+    broken_symlink_task.mkdir()
+    (broken_symlink_task / "task_contract.json").symlink_to(tmp_path / "nonexistent_target.json")
+    assert (
+        cli.main([
+            "--task-dir", str(broken_symlink_task),
+            "--investigation-results-dir", str(tmp_path / "inv"),
+            "--output-dir", str(tmp_path / "final_broken"),
+            "--python-bin", "python",
+            "--container-image", "image",
+        ])
+        == 1
+    )
+
+
 # --- container launch: preflight, retries, diagnostics --------------------------------------
 
 

@@ -397,7 +397,7 @@ CONTRACTS = [
         "the Autoillustrate pipeline (the `autoillustrate` npm release pinned in the agent image)",
         "Before deciding a key is missing, check the active environment directly",
         "OpenAI is the default; Gemini is the automatic fallback",
-        "`nanobanana-pro`, `gemini-3.1-pro`, and `gemini-single`",
+        "`gemini-nano-banana-2.1`, `gemini-4-neon`, and `gemini-single`",
         "`--skip-enhance`",
         "This pipeline can take ~1h",
         "Run it **synchronously and block on it**",

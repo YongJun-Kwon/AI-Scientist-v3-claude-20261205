@@ -102,9 +102,13 @@ def main(
 
     source = os.environ if environ is None else environ
     environment = final_ai_review_environment(source, env_file=env_file)
+    vertex_ready = (
+        str(environment.get("GOOGLE_GENAI_USE_VERTEXAI", "")).strip().lower() in ("1", "true", "yes")
+        and bool(environment.get("GOOGLE_CLOUD_PROJECT"))
+    )
     if (
         not environment.get("OPENAI_API_KEY")
-        and not environment.get("GOOGLE_CLOUD_PROJECT")
+        and not vertex_ready
         and not environment.get("GEMINI_API_KEY")
     ):
         where = f" or in {env_file}" if env_file is not None else ""

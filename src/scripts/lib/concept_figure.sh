@@ -449,15 +449,11 @@ prepare_concept_figure_sandbox() {
 concept_figure_auth_paths() {
   case "$1" in
     codex) printf '%s\n' ".codex/auth.json" ;;
-    claude)
-      printf '%s\n' \
-        ".claude/.credentials.json" \
-        ".claude/auth.json" \
-        ".config/gcloud/application_default_credentials.json"
-      ;;
+    claude) printf '%s\n' ".claude/.credentials.json" ".claude/auth.json" ;;
     cursor) printf '%s\n' ".cursor/cli-config.json" ;;
     gemini)
       printf '%s\n' \
+        ".gemini/settings.json" \
         ".gemini/google_accounts.json" \
         ".gemini/state.json" \
         ".gemini/installation_id"
@@ -481,6 +477,16 @@ seed_concept_figure_auth() {
     cp "$source" "$destination" || return 1
     chmod 600 "$destination" || return 1
   done < <(concept_figure_auth_paths "$agent")
+
+  if [ "${CONCEPT_FIGURE_SEED_VERTEX_ADC:-0}" -eq 1 ]; then
+    local adc_rel=".config/gcloud/application_default_credentials.json"
+    local adc_src="$auth_root/$adc_rel"
+    if [ -f "$adc_src" ] && [ ! -L "$adc_src" ]; then
+      mkdir -p "$(dirname "$home_dir/$adc_rel")" || return 1
+      cp "$adc_src" "$home_dir/$adc_rel" || return 1
+      chmod 600 "$home_dir/$adc_rel" || return 1
+    fi
+  fi
 
   if [ "$agent" = "codex" ] && [ -n "${AGENT_PROFILE:-}" ]; then
     "${AGENT_PYTHON_BIN:-python3}" "$CONCEPT_FIGURE_LIB_DIR/stage_codex_profile.py" \
@@ -605,6 +611,7 @@ select_concept_figure_backend() {
   CONCEPT_FIGURE_SECRET_KEYS=""
   CONCEPT_FIGURE_RUNTIME_CONFIG_KEYS=""
   CONCEPT_FIGURE_SEED_AGENT_AUTH=1
+  CONCEPT_FIGURE_SEED_VERTEX_ADC=0
   if concept_figure_secret_available \
     OPENAI_API_KEY "${PAPER_OPENAI_API_KEY_AVAILABLE:-false}"; then
     CONCEPT_FIGURE_BACKEND_FLAGS="--enhance-model gpt-image-2.5-sunburst --audit-vlm gpt-6-astra --unit-test-vlm openai-single"
@@ -612,9 +619,12 @@ select_concept_figure_backend() {
     concept_figure_log "using OpenAI for concept-figure enhancement and audits"
   elif concept_figure_secret_available \
     GEMINI_API_KEY "${PAPER_GEMINI_API_KEY_AVAILABLE:-false}" \
-    || { [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && concept_figure_secret_available GOOGLE_CLOUD_PROJECT "false"; }; then
+    || { concept_figure_setting_is_true GOOGLE_GENAI_USE_VERTEXAI && [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && [ -n "$(concept_figure_setting GOOGLE_CLOUD_PROJECT)" ]; }; then
     CONCEPT_FIGURE_BACKEND_FLAGS="--enhance-model gemini-nano-banana-2.1 --audit-vlm gemini-4-neon --unit-test-vlm gemini-single"
     add_concept_figure_secret_key "GEMINI_API_KEY"
+    if concept_figure_setting_is_true GOOGLE_GENAI_USE_VERTEXAI && [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && [ -n "$(concept_figure_setting GOOGLE_CLOUD_PROJECT)" ]; then
+      CONCEPT_FIGURE_SEED_VERTEX_ADC=1
+    fi
     add_concept_figure_runtime_key "GOOGLE_CLOUD_PROJECT"
     add_concept_figure_runtime_key "GOOGLE_CLOUD_LOCATION"
     add_concept_figure_runtime_key "GOOGLE_GENAI_USE_VERTEXAI"
@@ -643,7 +653,16 @@ select_concept_figure_backend() {
       add_concept_figure_secret_key "CODEX_API_KEY"
       add_concept_figure_secret_key "OPENAI_API_KEY"
       ;;
-    gemini) add_concept_figure_secret_key "GEMINI_API_KEY" ;;
+    gemini)
+      add_concept_figure_secret_key "GEMINI_API_KEY"
+      add_concept_figure_runtime_key "GEMINI_CLI_TRUST_WORKSPACE"
+      add_concept_figure_runtime_key "GOOGLE_CLOUD_PROJECT"
+      add_concept_figure_runtime_key "GOOGLE_CLOUD_LOCATION"
+      add_concept_figure_runtime_key "GOOGLE_GENAI_USE_VERTEXAI"
+      if concept_figure_setting_is_true GOOGLE_GENAI_USE_VERTEXAI && [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && [ -n "$(concept_figure_setting GOOGLE_CLOUD_PROJECT)" ]; then
+        CONCEPT_FIGURE_SEED_VERTEX_ADC=1
+      fi
+      ;;
     opencode)
       CONCEPT_FIGURE_SEED_AGENT_AUTH=0
       case "$(concept_figure_setting PAPER_CONCEPT_FIGURE_AGENT_PROVIDER)" in
@@ -681,7 +700,7 @@ select_concept_figure_backend() {
 concept_figure_default_model() {
   case "$1" in
     claude) printf 'claude-opus-5-5' ;;
-    gemini) printf 'gemini-3.1-pro-preview' ;;
+    gemini) printf 'gemini-4-neon' ;;
     *) printf '' ;;
   esac
 }

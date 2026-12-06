@@ -789,7 +789,7 @@ if [ "$CONTAINERIZE" -eq 1 ]; then
   fi
 fi
 
-if [ -n "${GEMINI_API_KEY:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GEMINI_API_KEY"; } || { [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && { [ -n "${GOOGLE_CLOUD_PROJECT:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GOOGLE_CLOUD_PROJECT"; }; }; }; then
+if [ -n "${GEMINI_API_KEY:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GEMINI_API_KEY"; } || { [ -f "${CONTAINER_AUTH_ROOT:-$HOME}/.config/gcloud/application_default_credentials.json" ] && { [ -n "${GOOGLE_CLOUD_PROJECT:-}" ] || { [ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_has_nonempty_key "$CONTAINER_ENV_FILE" "GOOGLE_CLOUD_PROJECT"; }; } && { case "${GOOGLE_GENAI_USE_VERTEXAI:-$([ "$CONTAINERIZE" -eq 1 ] && [ -n "$CONTAINER_ENV_FILE" ] && env_file_value "$CONTAINER_ENV_FILE" "GOOGLE_GENAI_USE_VERTEXAI" 2>/dev/null || true)}" in 1|true|TRUE|yes|YES|y|Y) true ;; *) false ;; esac; }; }; then
   PAPER_GEMINI_API_KEY_AVAILABLE="true"
   PAPER_GEMINI_API_KEY_CONTEXT="GEMINI_API_KEY is expected to be available as the automatic concept-figure fallback when OPENAI_API_KEY is unavailable. Do not claim it is unavailable unless you re-check inside the active workspace or process environment."
 else
@@ -2100,10 +2100,8 @@ stage_log_reports_success() {
   if [ ! -s "$log_path" ]; then
     return 1
   fi
-  if ! grep -F '"type":"result"' "$log_path" >/dev/null 2>&1; then
-    return 1
-  fi
-  if ! grep -F '"subtype":"success"' "$log_path" >/dev/null 2>&1; then
+  if ! grep -F '"type":"result"' "$log_path" \
+    | grep -E '"(subtype|status)":"success"' >/dev/null 2>&1; then
     return 1
   fi
   return 0

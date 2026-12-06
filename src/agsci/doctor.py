@@ -397,6 +397,46 @@ def check_selected_credentials(host: Host, cfg: PipelineConfig) -> CheckResult:
             "codex: no API key and no ~/.codex login",
             hint="run `codex login`, or set CODEX_API_KEY or OPENAI_API_KEY",
         )
+    if agent == "gemini":
+        vertex_vars = {
+            "GOOGLE_CLOUD_PROJECT",
+            "GOOGLE_GENAI_USE_VERTEXAI",
+            "GOOGLE_APPLICATION_CREDENTIALS",
+        }
+        vertex_available = {name for name in vertex_vars if host.environ.get(name)}
+        if env_file is not None and env_file.is_file():
+            vertex_available |= _dotenv_names(env_file) & vertex_vars
+        adc_path = (
+            Path(str(cfg.container.auth_root)).expanduser()
+            / ".config"
+            / "gcloud"
+            / "application_default_credentials.json"
+        )
+        vertex_flag = str(host.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "")).strip().lower()
+        if not vertex_flag and env_file is not None and env_file.is_file():
+            for raw_line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                stripped = raw_line.strip()
+                if stripped.startswith("export "):
+                    stripped = stripped[7:].strip()
+                if stripped.startswith("GOOGLE_GENAI_USE_VERTEXAI="):
+                    vertex_flag = stripped.split("=", 1)[1].strip().strip("'\"").lower()
+        has_adc = adc_path.is_file()
+        has_sa_key = "GOOGLE_APPLICATION_CREDENTIALS" in vertex_available
+        if (
+            vertex_flag in ("1", "true", "yes")
+            and "GOOGLE_CLOUD_PROJECT" in vertex_available
+            and (has_adc or has_sa_key)
+        ):
+            auth_detail = (
+                f"GOOGLE_CLOUD_PROJECT + {adc_path}"
+                if has_adc
+                else "GOOGLE_CLOUD_PROJECT + GOOGLE_APPLICATION_CREDENTIALS"
+            )
+            return CheckResult(
+                "credentials",
+                OK,
+                f"gemini: Vertex AI ADC ({auth_detail})",
+            )
     if not names:
         return CheckResult(
             "credentials", WARN, f"{agent}: provider-dependent; verify its credentials manually"

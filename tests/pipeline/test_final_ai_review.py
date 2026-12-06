@@ -942,3 +942,43 @@ class TestPipelineReviewPhase:
         assert rc == 0
         assert spy.calls == 0
         assert any("Review phase degraded" in record.message for record in caplog.records)
+
+    def test_review_only_allows_completed_run_with_runtime_venv_in_task_snapshot(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        from src.pipeline.task_snapshot import prepare_run_task
+        import shutil
+
+        source_task = tmp_path / "source_task"
+        source_task.mkdir()
+        (source_task / "task.md").write_text("# Task\n", encoding="utf-8")
+        bundle = tmp_path / "bundle"
+        _write_completed_run(bundle)
+        paper_dir = bundle / "paper"
+        _write_published_paper(paper_dir)
+
+        cfg = PipelineConfig()
+        cfg.task.dir = str(source_task)
+        cfg.paths.run_dir = str(bundle)
+        cfg.paths.paper_dir = str(paper_dir)
+        paths = derive_paths(cfg)
+        if paths.task_dir.exists():
+            shutil.rmtree(paths.task_dir)
+        prepare_run_task(paths)
+        # Simulate runtime artifacts created during investigation/ablations.
+        (paths.task_dir / ".venv" / "bin").mkdir(parents=True)
+        (paths.task_dir / ".agentic_runtime.json").write_text('{"ready": true}\n', encoding="utf-8")
+
+        spy = _ReviewSpy()
+        monkeypatch.setattr("src.pipeline.cli.run_pipeline_review", spy)
+        rc = main(
+            [
+                f"task.dir={source_task}",
+                "execution.phases=review",
+                f"paths.run_dir={bundle}",
+                f"paths.paper_dir={paper_dir}",
+            ]
+        )
+
+        assert rc == 0
+        assert spy.calls == 1

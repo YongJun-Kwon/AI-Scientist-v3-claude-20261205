@@ -1503,6 +1503,7 @@ def extract_audit_response(log_path: Path) -> str:
 
     latest_candidate: tuple[int, str] | None = None
     latest_recovered_fail: tuple[int, str] | None = None
+    gemini_assistant_chunks: list[str] = []
     for line_number, raw_line_text in _iter_bounded_log_lines(log_path):
         line = raw_line_text.strip()
         if not line:
@@ -1516,7 +1517,21 @@ def extract_audit_response(log_path: Path) -> str:
             continue
         if not isinstance(payload, dict):
             continue
-        if payload.get("type") == "result" and payload.get("subtype") == "success":
+        payload_type = payload.get("type")
+        if payload_type == "message":
+            role = payload.get("role")
+            content = payload.get("content")
+            if role == "assistant" and isinstance(content, str):
+                if payload.get("delta") is True:
+                    gemini_assistant_chunks.append(content)
+                else:
+                    gemini_assistant_chunks = [content]
+            elif role is not None and role != "assistant":
+                gemini_assistant_chunks.clear()
+        elif payload_type in {"tool_use", "tool_result"}:
+            gemini_assistant_chunks.clear()
+
+        if payload_type == "result" and payload.get("subtype") == "success":
             result_text = payload.get("result")
             if (
                 isinstance(result_text, str)
@@ -1525,14 +1540,23 @@ def extract_audit_response(log_path: Path) -> str:
             ):
                 latest_candidate = (line_number, result_text.strip())
 
-        if payload.get("type") in {"message_end", "turn_end"}:
+        if payload_type == "result" and payload.get("status") == "success":
+            if gemini_assistant_chunks:
+                gemini_text = "".join(gemini_assistant_chunks).strip()
+                if gemini_text and _VERDICT_PREFIX in gemini_text:
+                    latest_candidate = (line_number, gemini_text)
+            gemini_assistant_chunks.clear()
+        elif payload_type == "result":
+            gemini_assistant_chunks.clear()
+
+        if payload_type in {"message_end", "turn_end"}:
             message_text = _assistant_message_text(payload.get("message"))
             if message_text is not None and _VERDICT_PREFIX in message_text:
                 latest_candidate = (line_number, message_text)
 
         item = payload.get("item")
         if (
-            payload.get("type") == "item.completed"
+            payload_type == "item.completed"
             and isinstance(item, dict)
             and item.get("type") == "agent_message"
         ):

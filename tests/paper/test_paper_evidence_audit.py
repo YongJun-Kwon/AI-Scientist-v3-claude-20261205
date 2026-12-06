@@ -697,6 +697,36 @@ def test_extract_audit_response_handles_agent_event_formats_and_rejects_unauthen
     with pytest.raises(ValueError, match="did not contain a parseable success result"):
         extract_audit_response(log_path)
 
+    # reads gemini stream-json assistant deltas gated on result status=success
+    gemini_events = [
+        {"type": "message", "role": "assistant", "content": "Checking paper...", "delta": True},
+        {"type": "tool_use", "tool_name": "read_file", "tool_id": "t1"},
+        {"type": "tool_result", "tool_id": "t1", "status": "success"},
+        {"type": "message", "role": "assistant", "content": contract_text[:45], "delta": True},
+        {"type": "message", "role": "assistant", "content": contract_text[45:], "delta": True},
+        {"type": "result", "status": "success", "stats": {"output_tokens": 120}},
+    ]
+    gemini_log = _write(
+        tmp_path / "gemini-stream.jsonl",
+        "".join(json.dumps(e) + "\n" for e in gemini_events) + "--- final message ---\nmalformed\n",
+    )
+    gemini_extracted = extract_audit_response(gemini_log)
+    gemini_audit = parse_audit_response(gemini_extracted)
+    assert gemini_extracted == contract_text
+    assert gemini_audit.verdict == "fail"
+    assert len(gemini_audit.findings) == 1
+
+    # rejects gemini assistant deltas without a terminal status=success result
+    gemini_incomplete = _write(
+        tmp_path / "gemini-incomplete.jsonl",
+        json.dumps({"type": "message", "role": "assistant", "content": PASS_CONTRACT, "delta": True})
+        + "\n"
+        + json.dumps({"type": "result", "status": "error"})
+        + "\n",
+    )
+    with pytest.raises(ValueError, match="did not contain a parseable success result"):
+        extract_audit_response(gemini_incomplete)
+
 
 # --- audit input hashing ----------------------------------------------------
 

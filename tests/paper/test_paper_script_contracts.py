@@ -797,7 +797,7 @@ def test_renderer_rejects_pending_artifacts_and_selects_prompt_flag_without_shel
 RENDERER_MODEL_CASES = [
     # (agent, agent_model, expected_model)
     ("claude", "", "claude-opus-5-5"),
-    ("gemini", "", "gemini-3.1-pro-preview"),
+    ("gemini", "", "gemini-4-neon"),
     ("claude", "claude-opus-4-8", "claude-opus-4-8"),
     ("codex", "", None),
 ]
