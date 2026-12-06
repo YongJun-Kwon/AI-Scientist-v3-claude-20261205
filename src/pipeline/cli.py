@@ -38,7 +38,9 @@ from pathlib import Path
 from typing import Any
 
 from hydra import compose, initialize_config_dir
+from hydra.core.global_hydra import GlobalHydra
 from hydra.errors import HydraException
+from hydra.types import RunMode
 from omegaconf import OmegaConf
 from omegaconf.errors import OmegaConfBaseException
 
@@ -2239,6 +2241,37 @@ def _record_posthoc_status(
         logger.warning("Could not record posthoc integration status: %s", exc)
 
 
+def _has_explicit_config_reasoning_effort(
+    config_name: str,
+    overrides: list[str],
+    *,
+    default_config_paths: frozenset[str],
+) -> bool:
+    config_loader = GlobalHydra.instance().config_loader()
+    repository = getattr(config_loader, "repository", None)
+    if repository is None:
+        return False
+    defaults_list = config_loader.compute_defaults_list(
+        config_name,
+        overrides,
+        run_mode=RunMode.RUN,
+    )
+    for entry in defaults_list.defaults:
+        config_path = getattr(entry, "config_path", None)
+        if not config_path or config_path in default_config_paths:
+            continue
+        if getattr(entry, "package", None) not in (None, "", "_global_"):
+            continue
+        loaded = repository.load_config(config_path)
+        cfg_obj = getattr(loaded, "config", None)
+        if cfg_obj is None or "agent" not in cfg_obj:
+            continue
+        agent_cfg = cfg_obj["agent"]
+        if agent_cfg is not None and "reasoning_effort" in agent_cfg and agent_cfg["reasoning_effort"] is not None:
+            return True
+    return False
+
+
 def load_pipeline_config(overrides: list[str] | None = None) -> PipelineConfig:
     """Compose ``configs/pipeline_config.yaml`` onto the :class:`PipelineConfig` schema.
 
@@ -2255,8 +2288,14 @@ def load_pipeline_config(overrides: list[str] | None = None) -> PipelineConfig:
                 f"Unsupported override {override!r}: every pipeline key is declared, "
                 "so keys cannot be appended (drop the leading '+')"
             )
+    resolved_overrides = list(overrides or [])
     with initialize_config_dir(config_dir=_CONFIGS_DIR, version_base="1.3"):
-        raw_cfg = compose(config_name="pipeline_config", overrides=overrides or [])
+        raw_cfg = compose(config_name="pipeline_config", overrides=resolved_overrides)
+        explicit_config_effort = _has_explicit_config_reasoning_effort(
+            "pipeline_config",
+            resolved_overrides,
+            default_config_paths=frozenset({"pipeline_config", "pipeline_schema"}),
+        )
     schema = OmegaConf.to_object(raw_cfg)
     sections = {spec.name: getattr(schema, spec.name) for spec in dataclasses.fields(PipelineConfig)}
     for name, phase_cls in PHASE_CLASSES.items():
@@ -2265,7 +2304,7 @@ def load_pipeline_config(overrides: list[str] | None = None) -> PipelineConfig:
     default_agent = PipelineConfig().agent
     override_keys = {
         override.lstrip("+~").split("=", 1)[0].strip()
-        for override in (overrides or [])
+        for override in resolved_overrides
     }
     if (
         cfg.agent.name != default_agent.name
@@ -2279,6 +2318,7 @@ def load_pipeline_config(overrides: list[str] | None = None) -> PipelineConfig:
         and default_agent.reasoning_effort is not None
         and cfg.agent.reasoning_effort == default_agent.reasoning_effort
         and "agent.reasoning_effort" not in override_keys
+        and not explicit_config_effort
     ):
         cfg.agent.reasoning_effort = None
     return cfg

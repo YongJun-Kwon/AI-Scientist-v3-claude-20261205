@@ -12,6 +12,7 @@ from typing import Any
 
 from hydra import compose, initialize_config_dir
 from hydra.core.global_hydra import GlobalHydra
+from hydra.types import RunMode
 from omegaconf import OmegaConf
 
 from .constants import (
@@ -74,6 +75,37 @@ def _normalize_cli_overrides(overrides: list[str]) -> list[str]:
     return normalized
 
 
+def _has_explicit_config_reasoning_effort(
+    config_name: str,
+    overrides: list[str],
+    *,
+    default_config_paths: frozenset[str],
+) -> bool:
+    config_loader = GlobalHydra.instance().config_loader()
+    repository = getattr(config_loader, "repository", None)
+    if repository is None:
+        return False
+    defaults_list = config_loader.compute_defaults_list(
+        config_name,
+        overrides,
+        run_mode=RunMode.RUN,
+    )
+    for entry in defaults_list.defaults:
+        config_path = getattr(entry, "config_path", None)
+        if not config_path or config_path in default_config_paths:
+            continue
+        if getattr(entry, "package", None) not in (None, "", "_global_"):
+            continue
+        loaded = repository.load_config(config_path)
+        cfg_obj = getattr(loaded, "config", None)
+        if cfg_obj is None or "agent" not in cfg_obj:
+            continue
+        agent_cfg = cfg_obj["agent"]
+        if agent_cfg is not None and "reasoning_effort" in agent_cfg and agent_cfg["reasoning_effort"] is not None:
+            return True
+    return False
+
+
 def load_config(overrides: list[str] | None = None) -> InvestigationConfig:
     """Load and validate the investigation configuration using the Hydra Compose API.
 
@@ -97,12 +129,18 @@ def load_config(overrides: list[str] | None = None) -> InvestigationConfig:
     GlobalHydra.instance().clear()
 
     config_dir = os.environ.get("WRAPPER_CONFIGS_DIR", _CONFIGS_DIR)
+    is_builtin_config_dir = Path(config_dir).resolve() == Path(_CONFIGS_DIR).resolve()
 
     with initialize_config_dir(config_dir=config_dir, version_base="1.3"):
         raw_cfg = compose(
             config_name="config",
             overrides=overrides,
             return_hydra_config=True,
+        )
+        explicit_config_effort = _has_explicit_config_reasoning_effort(
+            "config",
+            overrides,
+            default_config_paths=frozenset({"config"}) if is_builtin_config_dir else frozenset(),
         )
 
     logger.info("Loaded config from %s", config_dir)
@@ -133,6 +171,7 @@ def load_config(overrides: list[str] | None = None) -> InvestigationConfig:
         (cfg.agent.name == "gemini" or "gemini" in cfg.agent.pool)
         and cfg.agent.reasoning_effort == "high"
         and "agent.reasoning_effort" not in override_keys
+        and not explicit_config_effort
     ):
         cfg.agent.reasoning_effort = None
     cfg.hydra_overrides = list(overrides)
