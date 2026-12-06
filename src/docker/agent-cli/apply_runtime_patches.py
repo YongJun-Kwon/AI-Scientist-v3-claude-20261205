@@ -38,11 +38,12 @@ for chunk_path_str in gemini_chunks:
     assert n1 == 1, f"supportsMultimodalFunctionResponse patch failed in {p.name}"
     new_src, n2 = modern_fn_pat.subn(lambda _: modern_replacement, new_src, count=1)
     assert n2 == 1, f"supportsModernFeatures patch failed in {p.name}"
-    new_src, _ = unescape_pat.subn(
+    new_src, n3 = unescape_pat.subn(
         lambda m: f"const aggressiveUnescape = !isGemini3Model(resolvedModel, {m.group(1)}) && !isGemini2Model(resolvedModel, {m.group(1)}) && !supportsModernFeatures(resolvedModel) && !isCustomModel(resolvedModel, {m.group(1)});",
         new_src,
         count=1,
     )
+    assert n3 == 1, f"aggressiveUnescape patch failed in {p.name}"
     p.write_text(new_src, encoding="utf-8")
     patched_chunks += 1
 

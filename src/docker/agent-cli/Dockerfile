@@ -59,7 +59,11 @@ RUN npm install -g \
     @anthropic-ai/claude-code@2.1.285 \
     @google/gemini-cli \
     @earendil-works/pi-coding-agent@0.85.1 \
-    opencode-ai@1.18.29
+    opencode-ai@1.18.29 \
+    && node -p "require('/usr/local/lib/node_modules/@google/gemini-cli/package.json').version" \
+      | tee /etc/gemini-cli-version \
+    && chmod 0644 /etc/gemini-cli-version \
+    && echo "Installed @google/gemini-cli version: $(cat /etc/gemini-cli-version)"
 
 ARG HEADLESS_COMMIT=93cd9b06b85f848af1308c41e018991b33907c5e
 RUN git clone --filter=blob:none https://github.com/RobertTLange/headless-cli.git /opt/headless \
