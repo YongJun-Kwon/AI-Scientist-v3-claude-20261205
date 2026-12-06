@@ -1735,7 +1735,7 @@ def _run_pipeline(
         final_evidence_required = phase == "final_evaluation" and task_requires_final_evaluation(
             paths.task_dir
         )
-        optional_final_skipped = (
+        optional_final_no_contract = (
             phase == "final_evaluation"
             and rc == FINAL_EVAL_SKIPPED_RC
             and not final_evidence_required
@@ -1745,26 +1745,23 @@ def _run_pipeline(
             required_final_failed = True
         if final_evidence_required and final_outcome == "not_qualified":
             required_final_not_qualified = True
-        optional_phase_degraded = rc != 0 and not optional_final_skipped and (
+        optional_phase_degraded = rc != 0 and (
             phase == "ablations"
             or (phase == "final_evaluation" and not final_evidence_required)
         )
         phase_succeeded[phase] = rc == 0
         phase_status = "completed" if rc == 0 else "failed"
-        if optional_final_skipped:
-            phase_status = "skipped"
-        elif optional_phase_degraded:
+        if optional_phase_degraded:
             phase_status = "degraded"
         phase_fields: dict[str, Any] = {
             "phase_name": phase,
             "label": phase_label(phase),
             "status": phase_status,
             "elapsed": f"{time.monotonic() - phase_started_at:.1f}s",
+            "return_code": rc,
         }
-        if optional_final_skipped:
+        if optional_final_no_contract:
             phase_fields["reason"] = "no_task_contract"
-        else:
-            phase_fields["return_code"] = rc
         if phase == "final_evaluation" and rc == 0 and final_outcome is not None:
             phase_fields["outcome"] = final_outcome
         if phase == "investigation" and rc == 0 and investigation_outcome is not None:
@@ -1779,17 +1776,17 @@ def _run_pipeline(
             phase=phase,
             event="phase_end",
         )
-        if optional_final_skipped:
-            logger.info(
-                "Final evaluation skipped (task has no task_contract.json); "
-                "remaining selected phases will continue.",
-            )
-            continue
         if optional_phase_degraded:
             degraded_phases.add(phase)
             if phase == "ablations":
                 logger.warning(
                     "Ablations best-effort phase degraded (rc=%d); paper will continue.",
+                    rc,
+                )
+            elif optional_final_no_contract:
+                logger.warning(
+                    "Final evaluation best-effort phase degraded (no task_contract.json, rc=%d); "
+                    "remaining selected phases will continue.",
                     rc,
                 )
             else:
