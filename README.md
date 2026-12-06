@@ -27,15 +27,15 @@
 |---|---|---|
 | **메인 연구·실험·어블레이션·사후분석·논문·개념도 제작** | **Anthropic Claude Code (`claude-opus-5-5`, `reasoning_effort=high`)** / `CLAUDE_CODE_OAUTH_TOKEN` (또는 `ANTHROPIC_API_KEY`) | 6단계 전체 + Autoillustrate Phase 1·2·3·6 에이전트 |
 | **개념도 AI 이미지 리스타일 & VLM 시각 감사 (Phase 3·5·6)** | **Google Vertex AI ADC (`gemini-nano-banana-2.1` + `gemini-4-neon`)** | Anthropic에 이미지 모델이 없어 GCP 크레딧으로 교차 검증 (`GEMINI_API_KEY` 복귀 시에도 자동 호환) |
-| **선택 외부 AI 논문 심사 (`review` / `agsci review`)** | **OpenAI `gpt-6.2-astra`** (`.env.review` 존재 시) → 미존재 시 **Vertex AI `openai/gpt-oss-120b-maas`** 자동 폴백 | `.env.review` 격리로 개념도 과금과 완전 분리 |
+| **선택 외부 AI 논문 심사 (`review` / `agsci review`)** | **OpenAI `gpt-6.2-astra`** (`OPENAI_API_KEY` 필수, `.env.review` 우선 로드) | `.env.review` 격리로 개념도 과금과 완전 분리 (`OPENAI_API_KEY` 미설정 시 `rc=1`로 거부, 대체 모델 폴백 없음) |
 
 ### Sakana AI 원본(`f8ae47d`) 대비 변경점
 
 | 영역 | 원본 | Claude Code 버전 | 수정 파일 |
 |---|---|---|---|
 | **기본 에이전트·모델** | `claude`, `model: null`, `reasoning_effort: null` | **`claude`, `model: claude-opus-5-5`, `reasoning_effort: high`** | `configs/config.yaml`, `configs/pipeline_config.yaml` |
-| **개념도 Vertex AI ADC 연동** | `OPENAI_API_KEY`/`GEMINI_API_KEY` 없으면 `--skip-enhance`, `claude` 인증 복사 목록에 ADC 미포함 | **`claude` 개념도 컨테이너에 ADC 파일 전달** + `gemini-nano-banana-2.1`/`gemini-4-neon` 자동 선택 + `Dockerfile` 패치 내장 | `src/scripts/lib/concept_figure.sh`, `src/scripts/paper.sh`, `src/scripts/paper_edit.sh`, `src/docker/agent-cli/Dockerfile`, `src/docker/agent-cli/autoillustrate_vertex_gemini.patch` |
-| **외부 교차 심사 (`review`)** | `OPENAI_API_KEY` + `gpt-5.6-terra` 전용 | **`gpt-6.2-astra`** 업그레이드(`n=1` 제거, 공식 단가 `$8/$40`) + **`.env.review` 자동 우선 로드** + Vertex AI MaaS / Claude / `GEMINI_API_KEY` 폴백 + 비용 장부 정확 기록 | `src/aireview.py`, `src/agsci/review.py`, `src/pipeline/review.py`, `src/investigation/final_ai_review.py`, `src/investigation/ai_review_cost.py` |
+| **개념도 Vertex AI ADC 연동** | `OPENAI_API_KEY`/`GEMINI_API_KEY` 없으면 `--skip-enhance`, `claude` 개념도 인증 시딩에 ADC 미포함 | **Vertex 개념도 백엔드 선택 시(`CONCEPT_FIGURE_SEED_VERTEX_ADC=1`)에만 ADC 파일 조건부 전달** + `gemini-nano-banana-2.1`/`gemini-4-neon` 자동 선택 + `Dockerfile` 패치 내장 | `src/scripts/lib/concept_figure.sh`, `src/scripts/paper.sh`, `src/scripts/paper_edit.sh`, `src/docker/agent-cli/Dockerfile`, `src/docker/agent-cli/autoillustrate_vertex_gemini.patch` |
+| **외부 교차 심사 (`review`)** | `OPENAI_API_KEY` + `gpt-5.6-terra` 전용 | **`gpt-6.2-astra`** 업그레이드(`n=1` 제거, 공식 단가 `$8/$40`) + **`.env.review` 자동 우선 로드**(원본과 동일하게 `OPENAI_API_KEY` 필수, 대체 모델 폴백 없음) | `src/aireview.py`, `src/agsci/review.py`, `src/pipeline/review.py`, `src/investigation/ai_review_cost.py` |
 
 ### 구축 과정 (Build Log · 2026-12-05)
 
@@ -44,19 +44,19 @@
 2. **Claude Opus 5.5 기본값 고정**
    - `configs/config.yaml`과 `configs/pipeline_config.yaml`에 `agent.name: claude`, `agent.model: claude-opus-5-5`, `agent.reasoning_effort: high` 지정.
 3. **3사 교차 검증 모듈 구성**
-   - `src/scripts/lib/concept_figure.sh`: `concept_figure_auth_paths`의 `claude` 분기에 `.config/gcloud/application_default_credentials.json`을 추가하고, `select_concept_figure_backend`가 Vertex AI ADC 감지 시 `gemini-nano-banana-2.1` + `gemini-4-neon`을 선택하도록 수정.
+   - `src/scripts/lib/concept_figure.sh`: `concept_figure_auth_paths`는 에이전트별 인증 파일만 유지하고, `select_concept_figure_backend`가 Vertex AI ADC 백엔드를 선택해 `CONCEPT_FIGURE_SEED_VERTEX_ADC=1`을 설정한 경우에만 `seed_concept_figure_auth`가 `.config/gcloud/application_default_credentials.json`을 조건부 복사하며 `gemini-nano-banana-2.1` + `gemini-4-neon`을 선택하도록 수정.
    - `src/scripts/paper.sh`, `src/scripts/paper_edit.sh`: Vertex AI ADC 감지 추가.
-   - `src/docker/agent-cli/Dockerfile` 및 `autoillustrate_vertex_gemini.patch`: 신규 빌드 시에도 `autoillustrate@0.4.8`의 Vertex AI ADC·최신 모델·`metrics.js` 단가표가 재현되도록 통합.
-   - `src/aireview.py`, `src/agsci/review.py`, `src/pipeline/review.py`, `src/investigation/final_ai_review.py`, `src/investigation/ai_review_cost.py`: `gpt-6.2-astra` + `.env.review` 격리 + Vertex AI MaaS 폴백 반영.
+   - `src/docker/agent-cli/Dockerfile` 및 `autoillustrate_vertex_gemini.patch`: 신규 빌드 시에도 `autoillustrate@0.4.8`의 Vertex AI ADC·최신 모델·`metrics.js` 단가표가 재현되도록 통합하고, 설치된 `@google/gemini-cli` 버전을 빌드 로그와 `/etc/gemini-cli-version`에 기록.
+   - `src/aireview.py`, `src/agsci/review.py`, `src/pipeline/review.py`, `src/investigation/ai_review_cost.py`: `gpt-6.2-astra` + `.env.review` 우선 로드 반영(원본과 동일하게 `OPENAI_API_KEY` 필수, 대체 심사 모델 폴백 없음).
 4. **Lima Ubuntu Linux VM (`agsci`) 실행 환경 구축**
    - macOS 호스트의 Linux 전제 문제(`/tmp` 심볼릭 링크, `/dev/shm` 부재, `.venv` 바이너리 불일치)를 피하기 위해 `agsci` VM의 네이티브 ext4(`~/AI-Scientist-v3-claude`)에 복사 후 `uv sync --python 3.12`(89개 패키지) 실행.
    - VM 내부 `.env`(`chmod 600`)에 `CLAUDE_CODE_OAUTH_TOKEN`(구독, 따옴표 제거 처리) + Vertex AI 변수(`GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, `GOOGLE_GENAI_USE_VERTEXAI=true`) + 외부 서비스 키(`OPENALEX_EMAIL`, `HF_TOKEN`) 저장.
    - VM 내부 `.env.review`(`chmod 600`)에 `OPENAI_API_KEY` 격리 저장(기존 `.env`와 분리).
    - Docker 이미지는 이미 `@anthropic-ai/claude-code@2.1.285`와 `autoillustrate` 패치가 통합된 `agentic-scientist/agent-cli:latest`를 그대로 재사용.
-5. **실전 검증 완료**
+5. **사전 진단 및 스모크 검증** (전체 6단계 E2E는 Gemini 판에서 완료, Claude 판은 사전 진단·드라이런·단일 컨테이너 스모크 확인)
    - `agsci doctor examples/circpack`: **`20 ok · 9 warnings · 0 failures`** (`ok resolved run agent=claude`, `ok credentials claude: CLAUDE_CODE_OAUTH_TOKEN`)
    - `agsci run examples/circpack container.network=bridge --dry-run`: **PASS** (전 6단계 `claude-opus-5-5`, `reasoning_effort=high`, `results/circpack/claude/...` 확인)
-   - `concept_figure.sh` 검증: `CF_FLAGS=--enhance-model gemini-nano-banana-2.1 --audit-vlm gemini-4-neon --unit-test-vlm gemini-single`, `CF_AUTH`에 `.config/gcloud/application_default_credentials.json` 포함 확인
+   - `concept_figure.sh` 검증: `CF_FLAGS=--enhance-model gemini-nano-banana-2.1 --audit-vlm gemini-4-neon --unit-test-vlm gemini-single`, Vertex 백엔드 선택 시에만 `CONCEPT_FIGURE_SEED_VERTEX_ADC=1`로 `.config/gcloud/application_default_credentials.json` 조건부 복사 확인(OpenAI/`--skip-enhance` 경로에서는 미복사)
    - Docker 컨테이너 라이브 스모크 테스트 (`headless claude --model claude-opus-5-5 --reasoning-effort high`): **`OK`** (`provider=anthropic`, `model=claude-opus-5-5`, `route=subscription`)
 
 ### 바로 실행하는 방법 (`agsci` Lima VM 내부)

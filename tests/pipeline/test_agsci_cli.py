@@ -741,3 +741,52 @@ def test_review_validates_inputs_and_runs_the_reviewer_in_a_restricted_environme
     assert review.main([str(pdf)], **{**common, "environ": host_env, "runner": lambda c, e: 4}) == 4
     assert review.main([str(pdf), "--env-file", str(tmp_path / "nope.env")], **common) == 2
     assert "env file not found" in capsys.readouterr().err
+
+
+def test_review_rejects_vertex_only_env_and_strips_non_openai_keys(tmp_path, capsys) -> None:
+    repo_root = tmp_path / "repo"
+    (repo_root / "src").mkdir(parents=True)
+    pdf = tmp_path / "paper.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n")
+    calls: list[tuple[list[str], dict[str, str]]] = []
+
+    def runner(command: list[str], environment: dict[str, str]) -> int:
+        calls.append((command, environment))
+        return 0
+
+    vertex_env = {
+        "HOME": "/home/user",
+        "GOOGLE_GENAI_USE_VERTEXAI": "true",
+        "GOOGLE_CLOUD_PROJECT": "proj-1",
+        "GOOGLE_CLOUD_LOCATION": "global",
+        "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/adc.json",
+        "GEMINI_API_KEY": "gemini-secret",
+        "AIREVIEW_VERTEX_MODEL": "openai/gpt-oss-120b-maas",
+    }
+    common = dict(environ=vertex_env, which=lambda name: "/usr/bin/uv", runner=runner, repo_root=repo_root)
+
+    assert review.main([str(pdf)], **common) == 1
+    assert "OPENAI_API_KEY" in capsys.readouterr().err
+    assert calls == []
+
+    (repo_root / ".env").write_text(
+        "OPENAI_API_KEY=main-openai-secret\nGEMINI_API_KEY=file-gemini-secret\n",
+        encoding="utf-8",
+    )
+    (repo_root / ".env.review").write_text(
+        "OPENAI_API_KEY=review-openai-secret\nGOOGLE_CLOUD_PROJECT=file-proj\n",
+        encoding="utf-8",
+    )
+
+    assert review.main([str(pdf)], **common) == 0
+    _command, environment = calls[-1]
+    assert environment["OPENAI_API_KEY"] == "review-openai-secret"
+    for forbidden in (
+        "GOOGLE_GENAI_USE_VERTEXAI",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_CLOUD_LOCATION",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "GEMINI_API_KEY",
+        "AIREVIEW_VERTEX_MODEL",
+    ):
+        assert forbidden not in environment

@@ -1555,3 +1555,43 @@ def test_paper_config_owned_forwarded_and_rewritten_keys() -> None:
     assert env_backed_keys == set()
     assert env_backed_keys - PAPER_OWNED_KEYS <= PaperConfig.always_forwarded
     assert not PaperConfig.always_forwarded & PaperConfig.rewritten
+
+
+def test_gemini_reasoning_effort_allows_default_but_rejects_preset_and_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    default_gemini = load_pipeline_config(["task.dir=examples/circpack", "agent.name=gemini"])
+    assert default_gemini.agent.reasoning_effort is None
+    assert validate_pipeline_config(default_gemini) == []
+
+    for preset in ("paper", "grpo"):
+        preset_cfg = load_pipeline_config(
+            ["task.dir=examples/circpack", "agent.name=gemini", f"preset={preset}"]
+        )
+        assert preset_cfg.agent.reasoning_effort == "high", preset
+        assert any("not supported for gemini" in err for err in validate_pipeline_config(preset_cfg)), preset
+
+    cleared_preset = load_pipeline_config(
+        [
+            "task.dir=examples/circpack",
+            "agent.name=gemini",
+            "preset=paper",
+            "agent.reasoning_effort=null",
+        ]
+    )
+    assert cleared_preset.agent.reasoning_effort is None
+    assert validate_pipeline_config(cleared_preset) == []
+
+    inv_default = load_config(["agent.name=gemini"])
+    assert inv_default.agent.reasoning_effort is None
+
+    custom_configs = tmp_path / "configs"
+    custom_configs.mkdir()
+    (custom_configs / "config.yaml").write_text(
+        "agent:\n  name: gemini\n  reasoning_effort: high\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("WRAPPER_CONFIGS_DIR", str(custom_configs))
+    with pytest.raises(ConfigValidationError) as excinfo:
+        load_config([])
+    assert excinfo.value.code == 2

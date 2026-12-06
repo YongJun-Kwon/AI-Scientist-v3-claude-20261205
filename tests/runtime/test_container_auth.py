@@ -391,3 +391,58 @@ def test_catalog_models_and_agent_cli_image_pins() -> None:
         "opencode-ai@1.18.29",
     ):
         assert pin in dockerfile
+
+
+def test_gemini_cli_runtime_patches_assert_unescape_and_dockerfile_records_version(
+    tmp_path: Path,
+) -> None:
+    patch_script = (REPO_ROOT / "src/docker/agent-cli/apply_runtime_patches.py").read_text(encoding="utf-8")
+    bundle_dir = tmp_path / "bundle"
+    bundle_dir.mkdir()
+    headless_cli = tmp_path / "cli.js"
+    headless_cli.write_text(
+        "            if (piCompletion && parsed.usage)\n"
+        "                stdout(await finalUsageOutput());\n"
+        "            const agentError = piError ?? extractAgentError(parsed.agent, result.stdout);\n",
+        encoding="utf-8",
+    )
+
+    redirected_script = (
+        patch_script.replace(
+            "/usr/local/lib/node_modules/@google/gemini-cli/bundle/chunk-*.js",
+            str(bundle_dir / "chunk-*.js"),
+        ).replace(
+            "/opt/headless/dist/cli.js",
+            str(headless_cli),
+        )
+    )
+    chunk_path = bundle_dir / "chunk-TEST.js"
+    base_chunk = (
+        "function supportsMultimodalFunctionResponse(model) {\n"
+        "  const resolved = resolveModel(model);\n"
+        "  return /^gemini-3(\\.|-|$)/.test(resolved);\n"
+        "}\n"
+        "function supportsModernFeatures(model) {\n"
+        "  if (isGemini3Model(model))\n"
+        "    return true;\n"
+        "  return isCustomModel(model);\n"
+        "}\n"
+    )
+
+    chunk_path.write_text(base_chunk, encoding="utf-8")
+    with pytest.raises(AssertionError, match="aggressiveUnescape patch failed in chunk-TEST.js"):
+        exec(compile(redirected_script, "apply_runtime_patches.py", "exec"), {})
+
+    chunk_path.write_text(
+        base_chunk
+        + "const aggressiveUnescape = !isGemini3Model(resolvedModel, cfg) && "
+        "!isGemini2Model(resolvedModel, cfg) && !isCustomModel(resolvedModel, cfg);\n",
+        encoding="utf-8",
+    )
+    exec(compile(redirected_script, "apply_runtime_patches.py", "exec"), {})
+    assert "!supportsModernFeatures(resolvedModel)" in chunk_path.read_text(encoding="utf-8")
+
+    dockerfile = DOCKERFILE.read_text(encoding="utf-8")
+    assert "    @google/gemini-cli \\\n" in dockerfile
+    assert "/etc/gemini-cli-version" in dockerfile
+    assert "Installed @google/gemini-cli version:" in dockerfile

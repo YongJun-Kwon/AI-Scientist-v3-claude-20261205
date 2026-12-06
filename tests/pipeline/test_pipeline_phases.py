@@ -1403,3 +1403,60 @@ def test_image_leases_are_verified_routed_and_released_despite_cleanup_failures(
     monkeypatch.setattr(pipeline_cli, "_run_pipeline", run_pipeline)
     assert pipeline_cli._main([]) == 7
     assert fake_lease.released is True
+
+
+def test_optional_final_evaluation_without_task_contract_records_degraded_status(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    task_dir = tmp_path / "no_contract_task"
+    task_dir.mkdir()
+    (task_dir / "task.md").write_text("# No contract task\n", encoding="utf-8")
+
+    auth_root = tmp_path / "auth"
+    auth_root.mkdir()
+
+    run_dir = tmp_path / "run"
+    investigation = run_dir / "investigation"
+    program_dir = investigation / "best_program"
+    program_dir.mkdir(parents=True)
+    (program_dir / "program.py").write_text("print('ok')\n", encoding="utf-8")
+    (investigation / "best_program_manifest.json").write_text(
+        json.dumps(
+            {
+                "program_dir": str(program_dir),
+                "entrypoint_path": "program.py",
+                "combined_score": 0.5,
+                "correct": True,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr("src.pipeline.cli._pin_evaluation_images", lambda *args, **kwargs: None)
+    rc = pipeline_cli.main(
+        [
+            f"task.dir={task_dir}",
+            "execution.phases=final_evaluation",
+            f"paths.run_dir={run_dir}",
+            "container.enabled=true",
+            f"container.auth_root={auth_root}",
+            "container.env_file=",
+        ]
+    )
+
+    assert rc == 0
+    events = [
+        json.loads(line)
+        for line in (run_dir / "pipeline_events.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    phase_end = next(
+        event
+        for event in events
+        if event["event"] == "phase_end" and event["fields"]["phase_name"] == "final_evaluation"
+    )
+    pipeline_end = next(event for event in events if event["event"] == "pipeline_end")
+    assert phase_end["fields"]["status"] == "degraded"
+    assert phase_end["fields"]["reason"] == "no_task_contract"
+    assert phase_end["fields"]["return_code"] == 5
+    assert pipeline_end["fields"]["status"] == "completed_degraded"
+    assert pipeline_end["fields"]["return_code"] == 0

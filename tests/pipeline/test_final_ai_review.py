@@ -982,3 +982,28 @@ class TestPipelineReviewPhase:
 
         assert rc == 0
         assert spy.calls == 1
+
+
+def test_final_ai_review_environment_forwards_only_openai_credential() -> None:
+    env = final_ai_review_environment(
+        {
+            "HOME": "/home/user",
+            "OPENAI_API_KEY": "openai-secret",
+            "GOOGLE_GENAI_USE_VERTEXAI": "true",
+            "GOOGLE_CLOUD_PROJECT": "proj-1",
+            "GOOGLE_CLOUD_LOCATION": "global",
+            "GOOGLE_APPLICATION_CREDENTIALS": "/tmp/adc.json",
+            "GEMINI_API_KEY": "gemini-secret",
+            "AIREVIEW_VERTEX_MODEL": "openai/gpt-oss-120b-maas",
+        }
+    )
+    assert env["OPENAI_API_KEY"] == "openai-secret"
+    for forbidden in (
+        "GOOGLE_GENAI_USE_VERTEXAI",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_CLOUD_LOCATION",
+        "GOOGLE_APPLICATION_CREDENTIALS",
+        "GEMINI_API_KEY",
+        "AIREVIEW_VERTEX_MODEL",
+    ):
+        assert forbidden not in env
